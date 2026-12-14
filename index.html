@@ -35,6 +35,12 @@ summary small{color:var(--mut);font-weight:400;white-space:nowrap}
 .links a{display:inline-block;margin:4px 8px 4px 0;padding:7px 14px;border:1px solid var(--acc);border-radius:20px;color:var(--acc);text-decoration:none}
 button{font:inherit;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 footer{text-align:center;color:var(--mut);font-size:.85rem;padding:22px 16px}
+.pq{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.pq select{padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;margin-bottom:10px}
+.op{display:block;width:100%;text-align:left;margin:6px 0}
+.op.good{border-color:var(--ok);background:rgba(47,125,79,.18)}
+.op.bad{border-color:#c0392b;background:rgba(192,57,43,.18)}
+.ex{margin-top:8px;color:var(--mut);font-size:.92rem}
 .hide{display:none}
 </style>
 </head>
@@ -56,6 +62,10 @@ footer{text-align:center;color:var(--mut);font-size:.85rem;padding:22px 16px}
 
 <h2>इकाईवार पाठ्यक्रम</h2>
 <div id="units"></div>
+
+<h2>अभ्यास प्रश्न (MCQ)</h2>
+<div class="pq" id="pq"><div id="pm">प्रश्न लोड हो रहे हैं…</div></div>
+<p style="font-size:.85rem;color:var(--mut)">प्रश्न जोड़ने हेतु <a href="admin.html" style="color:var(--acc)">Admin पैनल</a> देखें।</p>
 
 <h2>5 दिवसीय योजना</h2>
 <div class="day"><b>दिन 1:</b> इकाई I–II – वैदिक साहित्य (सूक्त, ब्राह्मण, उपनिषद्, ऋक्प्रातिशाख्य, निरुक्त, स्वर)</div>
@@ -117,6 +127,45 @@ document.getElementById('q').addEventListener('input',function(){
   d.classList.toggle('hide',!any);d.open=!!q&&any;
  });
 });
+
+(function(){
+var Q=[],cur=null,sc=0,tot=0,el=document.getElementById('pq');
+function load(){
+ var local=[];try{local=JSON.parse(localStorage.getItem('ugcnet25-qbank')||'[]')}catch(e){}
+ fetch('questions.json').then(function(r){return r.ok?r.json():[]}).catch(function(){return[]}).then(function(rem){
+  var seen={};Q=[];rem.concat(local).forEach(function(q){if(q&&q.question&&!seen[q.question]){seen[q.question]=1;Q.push(q)}});
+  draw();
+ });
+}
+function units(){var u={};Q.forEach(function(q){u[q.unit]=1});return Object.keys(u).sort(function(a,b){return String(a).localeCompare(String(b),undefined,{numeric:true})})}
+function draw(){
+ if(!Q.length){el.innerHTML='<div>अभी कोई प्रश्न नहीं है। Admin पैनल से CSV जोड़ें।</div>';return}
+ var f=window.__pu||'',h='<select id="pu"><option value="">सभी इकाइयाँ</option>';
+ units().forEach(function(u){h+='<option value="'+u+'"'+(u==f?' selected':'')+'>'+(isNaN(u)?u:'इकाई '+u)+'</option>'});
+ h+='</select> <small>स्कोर: '+sc+'/'+tot+' · कुल प्रश्न: '+Q.length+'</small><div id="pb2"></div>';
+ el.innerHTML=h;
+ el.querySelector('#pu').onchange=function(){window.__pu=this.value;next()};
+ next();
+}
+function next(){
+ var f=window.__pu||'',pool=Q.filter(function(q){return!f||q.unit==f});
+ var b=el.querySelector('#pb2');
+ if(!pool.length){b.textContent='इस इकाई में प्रश्न नहीं हैं।';return}
+ cur=pool[Math.floor(Math.random()*pool.length)];
+ var h=(cur.passage?'<p class="ex" style="white-space:pre-wrap">'+esc(cur.passage)+'</p>':'')+'<p><b>'+esc(cur.question)+'</b></p>';
+ ['a','b','c','d'].forEach(function(k){if(cur[k])h+='<button class="op" data-k="'+k+'">'+k.toUpperCase()+'. '+esc(cur[k])+'</button>'});
+ b.innerHTML=h+'<div class="ex" id="ex"></div>';
+ b.querySelectorAll('.op').forEach(function(x){x.onclick=function(){answer(x.dataset.k,b)}});
+}
+function answer(k,b){
+ if(b.dataset.done==cur.question)return;b.dataset.done=cur.question;tot++;if(k==cur.correct)sc++;
+ b.querySelectorAll('.op').forEach(function(x){if(x.dataset.k==cur.correct)x.classList.add('good');else if(x.dataset.k==k)x.classList.add('bad')});
+ b.querySelector('#ex').innerHTML=(cur.explanation?esc(cur.explanation)+'<br>':'')+(cur.note?'<small>⚠ '+esc(cur.note)+'</small><br>':'')+'<button id="nx">अगला प्रश्न</button>';
+ b.querySelector('#nx').onclick=function(){var s=sc,t=tot;draw();sc=s;tot=t;el.querySelector('small').textContent='स्कोर: '+sc+'/'+tot+' · कुल प्रश्न: '+Q.length};
+}
+function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+load();
+})();
 upd();
 </script>
 </body>
